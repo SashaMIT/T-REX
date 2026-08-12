@@ -267,7 +267,10 @@ contract TimeTransfersLimitsModule is AbstractModuleUpgradeable {
         }
 
         if (transferLimits[msg.sender].length > 1 && index != transferLimits[msg.sender].length - 1) {
-            transferLimits[msg.sender][index] = transferLimits[msg.sender][transferLimits[msg.sender].length - 1];
+            Limit memory lastLimit = transferLimits[msg.sender][transferLimits[msg.sender].length - 1];
+            transferLimits[msg.sender][index] = lastLimit;
+            // keep the index map in sync for the limit that was just moved
+            limitValues[msg.sender][lastLimit.limitTime].limitIndex = uint8(index);
         }
 
         transferLimits[msg.sender].pop();

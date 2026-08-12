@@ -362,6 +362,87 @@ describe('Compliance Module: TimeTransferLimits', () => {
             expect(limits[1].limitTime).to.be.eq(3);
             expect(limits[1].limitValue).to.be.eq(300);
           });
+
+          it('should keep the moved limit updatable after a swap-and-pop removal', async () => {
+            const context = await loadFixture(deployTimeTransferLimitsFixture);
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface([
+                'function batchSetTimeTransferLimit(tuple(uint32 limitTime, uint256 limitValue)[] _limit)',
+              ]).encodeFunctionData('batchSetTimeTransferLimit', [
+                [
+                  { limitTime: 1, limitValue: 100 },
+                  { limitTime: 2, limitValue: 200 },
+                ],
+              ]),
+              context.contracts.complianceModule.address,
+            );
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface(['function removeTimeTransferLimit(uint32 _limitTime)']).encodeFunctionData('removeTimeTransferLimit', [1]),
+              context.contracts.complianceModule.address,
+            );
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface(['function setTimeTransferLimit(tuple(uint32 limitTime, uint256 limitValue) _limit)']).encodeFunctionData(
+                'setTimeTransferLimit',
+                [{ limitTime: 2, limitValue: 250 }],
+              ),
+              context.contracts.complianceModule.address,
+            );
+
+            const limits = await context.contracts.complianceModule.getTimeTransferLimits(context.suite.compliance.address);
+            expect(limits.length).to.be.eq(1);
+            expect(limits[0].limitTime).to.be.eq(2);
+            expect(limits[0].limitValue).to.be.eq(250);
+          });
+
+          it('should not corrupt another limit when updating a moved limit after the array regrows', async () => {
+            const context = await loadFixture(deployTimeTransferLimitsFixture);
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface([
+                'function batchSetTimeTransferLimit(tuple(uint32 limitTime, uint256 limitValue)[] _limit)',
+              ]).encodeFunctionData('batchSetTimeTransferLimit', [
+                [
+                  { limitTime: 1, limitValue: 100 },
+                  { limitTime: 2, limitValue: 200 },
+                  { limitTime: 3, limitValue: 300 },
+                ],
+              ]),
+              context.contracts.complianceModule.address,
+            );
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface(['function removeTimeTransferLimit(uint32 _limitTime)']).encodeFunctionData('removeTimeTransferLimit', [1]),
+              context.contracts.complianceModule.address,
+            );
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface(['function setTimeTransferLimit(tuple(uint32 limitTime, uint256 limitValue) _limit)']).encodeFunctionData(
+                'setTimeTransferLimit',
+                [{ limitTime: 4, limitValue: 400 }],
+              ),
+              context.contracts.complianceModule.address,
+            );
+
+            await context.contracts.compliance.callModuleFunction(
+              new ethers.utils.Interface(['function setTimeTransferLimit(tuple(uint32 limitTime, uint256 limitValue) _limit)']).encodeFunctionData(
+                'setTimeTransferLimit',
+                [{ limitTime: 3, limitValue: 350 }],
+              ),
+              context.contracts.complianceModule.address,
+            );
+
+            const limits = await context.contracts.complianceModule.getTimeTransferLimits(context.suite.compliance.address);
+            expect(limits.length).to.be.eq(3);
+            expect(limits[0].limitTime).to.be.eq(3);
+            expect(limits[0].limitValue).to.be.eq(350);
+            expect(limits[1].limitTime).to.be.eq(2);
+            expect(limits[1].limitValue).to.be.eq(200);
+            expect(limits[2].limitTime).to.be.eq(4);
+            expect(limits[2].limitValue).to.be.eq(400);
+          });
         });
       });
     });
